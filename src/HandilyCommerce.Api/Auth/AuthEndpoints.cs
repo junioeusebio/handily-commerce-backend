@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using HandilyCommerce.Api.RateLimiting;
 using HandilyCommerce.Domain.Auth;
 using Microsoft.AspNetCore.Mvc;
 
@@ -20,7 +21,9 @@ public static class AuthEndpoints
             .Accepts<LoginCommand>("application/json")
             .Produces<LoginResponse>()
             .ProducesValidationProblem()
-            .ProducesProblem(StatusCodes.Status401Unauthorized);
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status429TooManyRequests)
+            .RequireRateLimiting(IpRateLimiting.LoginPolicy);
 
         app.MapGet(mePath, Me)
             .RequireAuthorization()
@@ -35,7 +38,9 @@ public static class AuthEndpoints
             .WithSummary("Renova a sessão do admin (cookie + header X-Requested-With) e devolve novo JWT")
             .Produces<LoginResponse>()
             .Produces(StatusCodes.Status401Unauthorized)
-            .Produces(StatusCodes.Status403Forbidden);
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status429TooManyRequests)
+            .RequireRateLimiting(IpRateLimiting.RefreshPolicy);
 
         app.MapPost(authPath + "/logout", (ISessionPort sessions, HttpContext context) =>
                 Logout(sessions, context, cookiePath))

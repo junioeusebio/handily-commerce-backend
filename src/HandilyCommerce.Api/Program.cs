@@ -120,7 +120,7 @@ builder.Services.AddOpenApi(options =>
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddJwtAuth(builder.Configuration);
-builder.Services.AddLeadRateLimiting(builder.Configuration);
+builder.Services.AddIpRateLimiting(builder.Configuration);
 
 var app = builder.Build();
 
@@ -179,7 +179,7 @@ if (app.Environment.IsDevelopment())
 // CORS before Map* so GitHub Pages (and local Angular) can call the API.
 app.UseCors();
 
-// Rate limit: only endpoints with RequireRateLimiting (POST leads). After forwarded headers → real client IP.
+// Rate limit: only endpoints with RequireRateLimiting (POST leads, auth/login, auth/refresh). After forwarded headers → real client IP.
 app.UseRateLimiter();
 
 // Bearer JWT: only endpoints with RequireAuthorization() are protected; the rest stay public.
