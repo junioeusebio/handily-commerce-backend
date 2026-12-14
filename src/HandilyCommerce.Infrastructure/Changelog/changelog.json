@@ -1,5 +1,14 @@
 [
   {
+    "id": "bf9154e3-dd57-40fb-a21a-efd57143f4ce",
+    "title": "feat(leads): exportação de leads em CSV (admin) (0.16.0)",
+    "summary": "Nova rota **GET /api/v1/leads/export**, que baixa os leads em CSV para o admin.",
+    "productVersion": "0.16.0",
+    "mergedAt": "2026-12-14T22:19:45Z",
+    "prNumber": 72,
+    "label": "Release Mirror"
+  },
+  {
     "id": "a10c0000-0011-4000-8000-00000000000b",
     "title": "feat: changelog API for Major/Mirror releases",
     "summary": "Changelog API for the FE \"What's new\" modal: hexagonal ports, GET /api/v1/changelog from embedded JSON seed, and merge workflow to append Major/Mirror entries.",
