@@ -1,14 +1,12 @@
 # Dependabot: NuGet + GitHub Actions (semanal, segunda 06:00 BRT).
 # Agrupado: 1 PR por ecossistema (majors NuGet em PR separado, 1 por pacote cobrindo todas as pastas).
+# NuGet: directory "/" já encontra os .csproj de src/* e tests/*; "directories" + group-by dependency-name abria 1 PR por pacote.
 # Label "Release Patch" satisfaz o check require-release-label (pr-release-label.yml).
 # Obs.: PRs do Dependabot não fazem bump em Directory.Build.props; o bump entra no próximo PR de release.
 version: 2
 updates:
   - package-ecosystem: nuget
-    directories:
-      - "/"
-      - "/src/*"
-      - "/tests/*"
+    directory: "/"
     schedule:
       interval: weekly
       day: monday
@@ -21,7 +19,6 @@ updates:
       prefix: "chore(deps)"
     groups:
       nuget-minor-patch:
-        group-by: dependency-name
         patterns:
           - "*"
         update-types:
