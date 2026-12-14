@@ -39,6 +39,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAuthPort, AuthService>();
         services.AddScoped<ISessionPort, SessionService>();
         services.AddScoped<ILeadAdminPort, LeadAdminService>();
+        services.AddScoped<ILeadExportPort, LeadExportService>();
         services.AddScoped<ICourseAdminPort, CourseAdminService>();
         services.AddScoped<IProductAdminPort, ProductAdminService>();
         services.AddScoped<IAdminSummaryPort, AdminSummaryService>();

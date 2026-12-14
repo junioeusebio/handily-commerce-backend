@@ -244,4 +244,87 @@ public class AdminEndpointsTests(WebApplicationFactory<Program> factory)
         Assert.Equal("Descartado", response.Status);
         Assert.Equal("n", response.InternalNote);
     }
+
+    [Fact]
+    public async Task LeadsExport_WithoutToken_Returns401()
+    {
+        var (client, _) = CreateApp();
+
+        using var response = await client.GetAsync("/api/v1/leads/export");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task LeadsExport_WithInvalidToken_Returns401()
+    {
+        var (client, _) = CreateApp();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "token-invalido");
+
+        using var response = await client.GetAsync("/api/v1/leads/export");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task LeadsExport_WithToken_ReturnsCsvWithBomAndDownloadHeaders()
+    {
+        var (anonymous, _) = CreateApp();
+        using var first = await anonymous.PostAsJsonAsync("/api/v1/leads",
+            new { name = "=Ana", email = "ana@x.com", municipality = "Recife; PE", phone = "11912345678", message = "Olá, \"tudo\" bem?" });
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        using var second = await anonymous.PostAsJsonAsync("/api/v1/leads",
+            new { name = "Bia", email = "bia@x.com", municipality = "Olinda", phone = "81912345678" });
+        Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+        var client = await LoginAsync(anonymous);
+
+        using var response = await client.GetAsync("/api/v1/leads/export");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/csv", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("utf-8", response.Content.Headers.ContentType?.CharSet);
+        var disposition = response.Content.Headers.ContentDisposition;
+        Assert.Equal("attachment", disposition?.DispositionType);
+        Assert.Matches(@"^leads-\d{8}\.csv$", disposition?.FileName ?? string.Empty);
+
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, bytes[..3]);
+        var lines = System.Text.Encoding.UTF8.GetString(bytes[3..]).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal("Id;Data de criação;Nome;E-mail;Telefone;Município;Mensagem;Status;Nota interna", lines[0]);
+        Assert.Equal(3, lines.Length);
+        Assert.Contains(";Bia;", lines[1]);
+        Assert.Contains(";'=Ana;ana@x.com;11912345678;\"Recife; PE\";\"Olá, \"\"tudo\"\" bem?\";Novo;", lines[2]);
+    }
+
+    [Fact]
+    public async Task LeadsExport_StatusFilter_AndInvalidStatus()
+    {
+        var (anonymous, _) = CreateApp();
+        using var created = await anonymous.PostAsJsonAsync("/api/v1/leads",
+            new { name = "Ana", email = "ana@x.com", municipality = "Recife", phone = "11912345678" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var client = await LoginAsync(anonymous);
+
+        using var filtered = await client.GetAsync("/api/v1/leads/export?status=Contatado");
+        Assert.Equal(HttpStatusCode.OK, filtered.StatusCode);
+        var text = System.Text.Encoding.UTF8.GetString((await filtered.Content.ReadAsByteArrayAsync())[3..]);
+        Assert.Single(text.Split("\r\n", StringSplitOptions.RemoveEmptyEntries));
+
+        using var invalid = await client.GetAsync("/api/v1/leads/export?status=Outro");
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+    }
+
+    [Fact]
+    public async Task LeadsExport_Cors_ExposesContentDisposition()
+    {
+        var (anonymous, _) = CreateApp();
+        var client = await LoginAsync(anonymous);
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/leads/export");
+        request.Headers.Add("Origin", Origin);
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Content-Disposition", string.Join(",", response.Headers.GetValues("Access-Control-Expose-Headers")));
+    }
 }
