@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text;
 using HandilyCommerce.Api.Admin;
 using HandilyCommerce.Api.Auth;
 using HandilyCommerce.Api.Courses;
@@ -72,7 +73,9 @@ builder.Services.AddCors(options =>
                 "https://localhost:4200")
             .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
             .WithHeaders("Authorization", "Content-Type", "Accept", SessionCookie.CsrfHeader)
-            .AllowCredentials();
+            .AllowCredentials()
+            // Lets the admin FE read the download name of GET leads/export (cross-origin).
+            .WithExposedHeaders("Content-Disposition");
     });
 });
 
@@ -247,6 +250,27 @@ app.MapPost(leadsPath, (CreateLeadCommand command, ILeadPort leadPort) =>
     .ProducesValidationProblem()
     .Produces(StatusCodes.Status429TooManyRequests)
     .RequireRateLimiting(LeadRateLimiting.PolicyName);
+
+// Admin CSV export of leads (bearer only, same guard as GET admin/leads). UTF-8 with BOM for Excel.
+app.MapGet($"{leadsPath}/export", (string? status, ILeadExportPort leadExportPort) =>
+    {
+        var result = leadExportPort.Export(status);
+        if (!result.IsSuccess)
+        {
+            return Results.ValidationProblem(result.Errors.ToDictionary());
+        }
+
+        var export = result.Value!;
+        byte[] csv = [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(export.Csv)];
+        return Results.File(csv, "text/csv; charset=utf-8", export.FileName);
+    })
+    .RequireAuthorization()
+    .WithTags("Admin")
+    .WithName("ExportLeadsCsv")
+    .WithSummary("Exporta os leads em CSV (mais novos primeiro; filtro opcional por status)")
+    .Produces(StatusCodes.Status200OK, contentType: "text/csv")
+    .ProducesValidationProblem()
+    .ProducesProblem(StatusCodes.Status401Unauthorized);
 
 // Auth stub (C1): admin from Auth__* env; GET auth/me proves the bearer guard.
 app.MapAuthEndpoints(authPath);
