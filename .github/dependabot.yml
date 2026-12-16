@@ -17,6 +17,18 @@ updates:
       - "Release Patch"
     commit-message:
       prefix: "chore(deps)"
+    # Mantém os pacotes Microsoft.*/System.* na linha do .NET 10: majors (ex.: 11.x) ficam para quando o projeto migrar de versão do .NET.
+    # Microsoft.Bcl.Cryptography está fixado em 10.0.16 no Infrastructure para corrigir o NU1903.
+    ignore:
+      - dependency-name: "Microsoft.*"
+        update-types:
+          - "version-update:semver-major"
+      - dependency-name: "System.*"
+        update-types:
+          - "version-update:semver-major"
+      - dependency-name: "Microsoft.Bcl.Cryptography"
+        update-types:
+          - "version-update:semver-major"
     groups:
       nuget-minor-patch:
         patterns:
